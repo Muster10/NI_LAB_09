@@ -1,0 +1,18 @@
+line-length = 88
+
+[lint]
+select = ["ALL"]
+ignore = [
+    "CPY001", # Brak nagłówka copyright w plikach (niepotrzebne w projekcie uczelnianym)
+    "COM812", # Konflikt z ruff format (przecinki na końcu linii)
+    "ISC001", # Konflikt z ruff format (łączenie stringów)
+    "D203",   # Konflikt z D211 (pusta linia przed docstringiem klasy)
+    "D213",   # Konflikt z D212 (styl pierwszej linii docstringa)
+    "T201",   # Dozwolone użycie print() w skrypcie demo / CLI
+    "EM101",  # Pozwala na czytelne komunikaty bezpośrednio w wyjątkach
+    "TRY003", # Pozwala na pełne komunikaty w wyjątkach bez własnych podklas
+    "FBT001", # Dozwolone argumenty boolowskie (zachowanie zgodności z istniejącymi testami)
+    "FBT002", # Dozwolone domyślne argumenty boolowskie
+    "FBT003", # Dozwolone pozycyjne wartości boolowskie w wywołaniach
+    "S101",   # Dozwolone użycie assert (używane w walidacji modeli i testach)
+]

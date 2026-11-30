@@ -1,30 +1,28 @@
-"""
-Manager class for handling apartment management operations.
-"""
+"""Manager class for handling apartment management operations."""
 
-from typing import List
-from datetime import datetime
+from datetime import UTC, datetime
 
 from src.models import (
     Apartment,
+    ApartmentEvent,
+    ApartmentSettlement,
     Bill,
     Parameters,
     Tenant,
-    ApartmentEvent,
     TenantBlacklistEntry,
     TenantSettlement,
     Transfer,
-    ApartmentSettlement,
 )
+
+MIN_MONTH = 1
+MAX_MONTH = 12
 
 
 class Manager:
-    """
-    Manager class responsible for loading data and providing methods
-    to manage apartments, tenants, transfers, bills, and apartment events.
-    """
+    """Manage apartments, tenants, transfers, bills, and apartment events."""
 
-    def __init__(self, parameters: Parameters):
+    def __init__(self, parameters: Parameters) -> None:
+        """Initialize the manager and load initial data."""
         self.parameters = parameters
 
         self.apartments = {}
@@ -36,7 +34,7 @@ class Manager:
 
         self.load_data()
 
-    def load_data(self):
+    def load_data(self) -> None:
         """Load data from JSON files specified in the parameters."""
         self.apartments = Apartment.from_json_file(self.parameters.apartments_json_path)
         self.tenants = Tenant.from_json_file(self.parameters.tenants_json_path)
@@ -46,7 +44,7 @@ class Manager:
             self.parameters.tenants_blacklist_json_path
         )
 
-    def load_additional_data(self):
+    def load_additional_data(self) -> None:
         """Load additional data such as apartment events from JSON files."""
         self.apartment_events = ApartmentEvent.from_json_file(
             self.parameters.apartment_events_json_path
@@ -54,7 +52,7 @@ class Manager:
 
     def generate_apartment_events_report(
         self, apartment_key: str, only_unsolved: bool = True
-    ) -> List[ApartmentEvent]:
+    ) -> list[ApartmentEvent]:
         """Generate a report of apartment events for a given apartment key."""
         if apartment_key not in self.apartments:
             raise ValueError("Apartment key does not exist")
@@ -66,7 +64,7 @@ class Manager:
         ]
 
     def check_tenants_apartment_keys(self) -> bool:
-        """Check if all tenants have valid apartment keys that exist in the apartments data."""
+        """Check if all tenants have valid apartment keys."""
         for tenant in self.tenants.values():
             if tenant.apartment not in self.apartments:
                 return False
@@ -77,10 +75,13 @@ class Manager:
         return self.apartments.get(apartment_key, None)
 
     def get_apartment_costs(
-        self, apartment_key: str, year: int = None, month: int = None
+        self,
+        apartment_key: str,
+        year: int | None = None,
+        month: int | None = None,
     ) -> float | None:
-        """Calculate the total costs for a given apartment, optionally filtered by year/month."""
-        if month is not None and (month < 1 or month > 12):
+        """Calculate total apartment costs, optionally by year and month."""
+        if month is not None and (month < MIN_MONTH or month > MAX_MONTH):
             raise ValueError("Month must be between 1 and 12")
         if apartment_key not in self.apartments:
             return None
@@ -98,7 +99,7 @@ class Manager:
         self, apartment_key: str, year: int, month: int
     ) -> ApartmentSettlement | None:
         """Get the apartment settlement for a given apartment key, year, and month."""
-        if month < 1 or month > 12:
+        if month < MIN_MONTH or month > MAX_MONTH:
             raise ValueError("Month must be between 1 and 12")
         if apartment_key not in self.apartments:
             return None
@@ -116,9 +117,12 @@ class Manager:
 
     def create_tenants_settlements(
         self, apartment_settlement: ApartmentSettlement
-    ) -> List[TenantSettlement] | None:
+    ) -> list[TenantSettlement] | None:
         """Create tenant settlements based on the apartment settlement."""
-        if apartment_settlement.month < 1 or apartment_settlement.month > 12:
+        if (
+            apartment_settlement.month < MIN_MONTH
+            or apartment_settlement.month > MAX_MONTH
+        ):
             raise ValueError("Month must be between 1 and 12")
         if apartment_settlement.apartment not in self.apartments:
             return None
@@ -142,9 +146,9 @@ class Manager:
             for tenant in tenants_in_apartment
         ]
 
-    def get_debtors(self, apartment_key: str, year: int, month: int) -> List[str]:
-        """Get a list of tenant names (debtors) for a given apartment key, year, and month."""
-        if month < 1 or month > 12:
+    def get_debtors(self, apartment_key: str, year: int, month: int) -> list[str]:
+        """Get a list of debtor tenant names for an apartment, year, and month."""
+        if month < MIN_MONTH or month > MAX_MONTH:
             raise ValueError("Month must be between 1 and 12")
         output = []
         settlement = self.get_settlement(apartment_key, year, month)
@@ -181,7 +185,7 @@ class Manager:
         """Check if the total deposits from tenants cover the total due amounts."""
         total_deposits = 0.0
         total_due = 0.0
-        for _, tenant in self.tenants.items():
+        for tenant in self.tenants.values():
             total_deposits += sum(
                 transfer.amount_pln
                 for transfer in self.transfers
@@ -193,7 +197,7 @@ class Manager:
         return total_deposits - total_due
 
     def get_annual_balance(self, year: int) -> float:
-        """Calculate the annual balance for a given year based on transfers and bills."""
+        """Calculate the annual balance for a year based on transfers and bills."""
         total_income = sum(
             transfer.amount_pln
             for transfer in self.transfers
@@ -206,7 +210,7 @@ class Manager:
 
     def has_any_bills(self, apartment_key: str, year: int, month: int) -> bool:
         """Check if there are any bills for a given apartment key, year, and month."""
-        if month < 1 or month > 12:
+        if month < MIN_MONTH or month > MAX_MONTH:
             raise ValueError("Month must be between 1 and 12")
         if apartment_key not in self.apartments:
             raise ValueError("Apartment key does not exist")
@@ -219,7 +223,7 @@ class Manager:
         )
 
     def check_transfers_amount_range(self) -> bool:
-        """Check if all transfers have amounts within the specified range in parameters."""
+        """Check if all transfers have amounts within the allowed range."""
         for transfer in self.transfers:
             if (
                 transfer.amount_pln > self.parameters.max_transfer_pln
@@ -235,7 +239,7 @@ class Manager:
         )
 
     def check_transfers_tenant(self) -> bool:
-        """Check if all transfers are associated with valid tenants and their agreement dates."""
+        """Check if all transfers match valid tenants and agreement dates."""
         for transfer in self.transfers:
             if transfer.tenant not in self.tenants:
                 return False
@@ -244,9 +248,17 @@ class Manager:
                 and transfer.settlement_month is not None
             ):
                 agreement_from = self.tenants[transfer.tenant].date_agreement_from
-                agreement_from = datetime.strptime(agreement_from, "%Y-%m-%d").date()
+                agreement_from = (
+                    datetime.strptime(agreement_from, "%Y-%m-%d")
+                    .replace(tzinfo=UTC)
+                    .date()
+                )
                 agreement_to = self.tenants[transfer.tenant].date_agreement_to
-                agreement_to = datetime.strptime(agreement_to, "%Y-%m-%d").date()
+                agreement_to = (
+                    datetime.strptime(agreement_to, "%Y-%m-%d")
+                    .replace(tzinfo=UTC)
+                    .date()
+                )
                 if (transfer.settlement_year < agreement_from.year) or (
                     transfer.settlement_year > agreement_to.year
                 ):
